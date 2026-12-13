@@ -19,6 +19,8 @@ package org.apache.activemq.transport;
 import org.apache.activemq.broker.BrokerService;
 import org.apache.activemq.broker.BrokerServiceAware;
 import org.apache.activemq.broker.SslContext;
+import org.apache.activemq.transport.nio.BrokerNIOSSLTransportFactory;
+import org.apache.activemq.transport.nio.NIOSSLTransportFactory;
 import org.apache.activemq.util.IOExceptionSupport;
 import org.apache.activemq.util.TypedFactoryFinder;
 import org.apache.activemq.util.URISupport;
@@ -41,7 +43,7 @@ public class TransportFactorySupport {
 
     public static TransportServer bind(BrokerService brokerService, URI location) throws IOException {
         validateFactoryKeys(location);
-        TransportFactory tf = TransportFactory.findTransportFactory(location);
+        TransportFactory tf = findServerTransportFactory(location);
         if( brokerService!=null && tf instanceof BrokerServiceAware) {
             ((BrokerServiceAware)tf).setBrokerService(brokerService);
         }
@@ -53,6 +55,26 @@ public class TransportFactorySupport {
         } finally {
             SslContext.setCurrentSslContext(null);
         }
+    }
+
+    /**
+     * Finds the {@link TransportFactory} to bind a transport server with. The nio+ssl
+     * transports the broker accepts must process the handshake updates (TLSv1.3 KeyUpdates
+     * and TLSv1.2 renegotiation) a client triggers, so nio+ssl transport servers are bound
+     * with the broker side {@link BrokerNIOSSLTransportFactory}.
+     *
+     * @param location the transport location to bind to
+     * @return the factory to bind the location with
+     * @throws IOException if the transport scheme is not recognized
+     *
+     * @see <a href="https://activemq.apache.org/security-advisories.data/CVE-2026-39304-announcement.txt">CVE-2026-39304</a>
+     */
+    private static TransportFactory findServerTransportFactory(URI location) throws IOException {
+        TransportFactory tf = TransportFactory.findTransportFactory(location);
+        if (tf != null && tf.getClass() == NIOSSLTransportFactory.class) {
+            tf = new BrokerNIOSSLTransportFactory();
+        }
+        return tf;
     }
 
     /**

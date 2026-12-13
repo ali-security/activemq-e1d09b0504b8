@@ -145,7 +145,7 @@ public class ProxyConnector implements Service {
             throw new IllegalArgumentException("You must specify either a server or the bind property");
         }
         TransportFactorySupport.validateFactoryKeys(bind);
-        return TransportFactory.bind(bind);
+        return TransportFactorySupport.bind(null, bind);
     }
 
     private Transport createRemoteTransport(final Transport local) throws Exception {
